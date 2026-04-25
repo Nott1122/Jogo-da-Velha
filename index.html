@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Jogo da Velha — Online & IA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#020617; --bg2:#0b1025; --card:rgba(15,23,42,.7); --card-border:rgba(148,163,184,.14);
+      --text:#e2e8f0; --muted:#94a3b8; --primary:#8b5cf6; --primary-2:#6d28d9;
+      --x:#22d3ee; --o:#fb923c; --win:#fde047; --success:#10b981;
+    }
+    *{margin:0;padding:0;box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      font-family:'Outfit',system-ui,-apple-system,Segoe UI,Roboto, sans-serif;
+      background: radial-gradient(1200px 800px at 85% -10%, #1e1b4b 0%, transparent 60%),
+                  radial-gradient(900px 600px at -10% 20%, #0e7490 0%, transparent 50%),
+                  linear-gradient(180deg,var(--bg),var(--bg2));
+      color:var(--text); display:flex; align-items:center; justify-content:center;
+      padding:16px; overflow-x:hidden; -webkit-font-smoothing:antialiased; touch-action:manipulation; user-select:none;
+    }
+    .bg-blobs{position:fixed; inset:0; z-index:-1; overflow:hidden; filter:blur(70px); opacity:.65}
+    .blob{position:absolute; border-radius:50%; mix-blend:screen}
+    .blob1{width:420px;height:420px;background:#7c3aed; top:-120px; right:-100px; animation:float 22s infinite alternate ease-in-out}
+    .blob2{width:380px;height:380px;background:#0891b2; bottom:-100px; left:-80px; animation:float 26s infinite alternate-reverse ease-in-out}
+    @keyframes float{0%{transform:translate(0,0) scale(1)}100%{transform:translate(50px,-30px) scale(1.12)}}
+
+    .app{width:100%; max-width:420px}
+    .header{display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; padding:0 4px}
+    .brand{display:flex; align-items:center; gap:11px}
+    .logo{width:44px; height:44px; border-radius:14px; background:linear-gradient(135deg,var(--primary),#06b6d4); display:grid; place-items:center; font-weight:800; font-size:18px; box-shadow:0 10px 30px rgba(124,58,237,.35), inset 0 1px 0 rgba(255,255,255,.2)}
+    .brand h1{font-size:22px; font-weight:800; letter-spacing:-.02em}
+    .brand span{color:var(--muted); font-size:12px; display:block; margin-top:-3px}
+
+    .container{
+      position:relative; background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03));
+      backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+      border:1px solid var(--card-border); border-radius:28px; padding:22px;
+      box-shadow:0 25px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+    }
+    .icon-btn{position:absolute; top:14px; right:14px; width:38px; height:38px; border-radius:12px; background:rgba(255,255,255,.06); border:1px solid var(--card-border); color:var(--muted); display:grid; place-items:center; cursor:pointer; transition:.2s; font-size:18px}
+    .icon-btn:hover{background:rgba(255,255,255,.1); color:var(--text); transform:translateY(-1px)}
+    .icon-btn:active{transform:scale(.96)}
+
+    .screen{display:flex; flex-direction:column; gap:16px; animation:fade .35s ease}
+    .hidden{display:none!important}
+    @keyframes fade{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none}}
+
+    h2{font-size:19px; font-weight:700; text-align:center}
+    .subtitle{color:var(--muted); font-size:14px; text-align:center; margin-top:-8px}
+
+    .btn{width:100%; padding:14px 18px; border-radius:16px; border:1px solid transparent; font-weight:600; font-size:15px; cursor:pointer; transition:.18s; display:flex; align-items:center; justify-content:center; gap:9px; position:relative; overflow:hidden}
+    .btn:active{transform:scale(.985)}
+    .btn-primary{background:linear-gradient(135deg,var(--primary),var(--primary-2)); color:#fff; box-shadow:0 12px 28px rgba(124,58,237,.35), inset 0 1px 0 rgba(255,255,255,.15); border-color:rgba(255,255,255,.12)}
+    .btn-primary:hover{filter:brightness(1.07); box-shadow:0 14px 32px rgba(124,58,237,.42)}
+    .btn-outline{background:rgba(255,255,255,.04); color:var(--text); border-color:var(--card-border)}
+    .btn-outline:hover{background:rgba(255,255,255,.08)}
+    .btn-warning{background:linear-gradient(135deg,#f97316,#ea580c); color:#fff; box-shadow:0 12px 28px rgba(249,115,22,.3); border-color:rgba(255,255,255,.12)}
+    .btn-success{background:linear-gradient(135deg,#10b981,#059669); color:#fff; box-shadow:0 12px 28px rgba(16,185,129,.3)}
+    .btn:disabled{opacity:.6; cursor:not-allowed}
+
+    .input-group{display:flex; flex-direction:column; gap:10px}
+    .input{width:100%; padding:14px 16px; border-radius:14px; background:rgba(0,0,0,.35); border:1px solid var(--card-border); color:var(--text); font-size:16px; text-align:center; letter-spacing:.18em; text-transform:uppercase; font-weight:700; outline:none; transition:.2s}
+    .input:focus{border-color:var(--primary); box-shadow:0 0 0 4px rgba(139,92,246,.22); background:rgba(0,0,0,.5)}
+    .input::placeholder{text-transform:none; letter-spacing:normal; font-weight:500; color:var(--muted)}
+    .input.error{border-color:#ef4444; animation:shake .4s}
+    @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+
+    .score-table{background:rgba(0,0,0,.28); border:1px solid var(--card-border); border-radius:18px; padding:14px; margin-top:4px}
+    .score-table h3{font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:8px; text-align:center; font-weight:700}
+    .score-row{display:flex; justify-content:space-between; padding:9px 6px; border-bottom:1px dashed rgba(148,163,184,.12); font-size:14px}
+    .score-row:last-child{border:none}
+    .score-row span:first-child{display:flex; align-items:center; gap:7px}
+
+    .room-code{font-size:38px; font-weight:800; letter-spacing:.22em; background:linear-gradient(135deg,#fff,#c7d2fe 60%,#a5b4fc); -webkit-background-clip:text; background-clip:text; color:transparent; padding:6px 12px; text-align:center; text-shadow:0 0 30px rgba(139,92,246,.2); user-select:all; -webkit-user-select:all}
+    .pulse-dots{display:flex; gap:6px; justify-content:center; margin:6px 0}
+    .pulse-dots span{width:7px; height:7px; border-radius:50%; background:var(--muted); animation:pulse 1.4s infinite}
+    .pulse-dots span:nth-child(2){animation-delay:.2s} .pulse-dots span:nth-child(3){animation-delay:.4s}
+    @keyframes pulse{0%,100%{opacity:.35; transform:scale(.85)}50%{opacity:1; transform:scale(1.15)}}
+
+    .dice-container{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+    .dice-card{background:linear-gradient(180deg,rgba(0,0,0,.4),rgba(0,0,0,.25)); border:1px solid var(--card-border); border-radius:20px; padding:16px; text-align:center; box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+    .dice-label{font-size:11px; color:var(--muted); margin-bottom:6px; font-weight:700; text-transform:uppercase; letter-spacing:.06em}
+    .dice-emoji{font-size:52px; line-height:1; filter:drop-shadow(0 8px 18px rgba(0,0,0,.45)); transition:.3s}
+    .dice-value{font-size:22px; font-weight:800; color:var(--win); min-height:28px; margin-top:4px; text-shadow:0 0 12px rgba(253,224,71,.3)}
+    #myDiceDisplay.rolling, #oppDiceDisplay.rolling{animation:diceRoll .7s cubic-bezier(.2,.8,.2,1)}
+    @keyframes diceRoll{0%{transform:rotate(0) scale(1)}25%{transform:rotate(180deg) scale(1.18)}55%{transform:rotate(540deg) scale(.92)}100%{transform:rotate(720deg) scale(1)}}
+
+    .status-pill{display:inline-flex; margin:0 auto; padding:9px 16px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid var(--card-border); font-size:14px; font-weight:600; color:var(--text); min-height:38px; align-items:center; justify-content:center; text-align:center; backdrop-filter:blur(8px)}
+    .status-msg{font-size:15px; font-weight:600; text-align:center; min-height:22px; color:var(--text)}
+
+    .board{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:100%; max-width:340px; aspect-ratio:1; margin:4px auto; padding:12px; background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,.3)); border-radius:24px; border:1px solid var(--card-border); box-shadow:inset 0 2px 10px rgba(0,0,0,.6), 0 16px 40px rgba(0,0,0,.45)}
+    .cell{aspect-ratio:1; display:grid; place-items:center; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.09); border-radius:18px; font-size:clamp(2.5rem,11vw,3.3rem); font-weight:800; cursor:pointer; transition:.16s cubic-bezier(.2,.8,.2,1); position:relative; overflow:hidden; color:transparent; box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+    .cell::after{content:''; position:absolute; inset:0; background:radial-gradient(180px circle at 50% 50%, rgba(255,255,255,.09), transparent 60%); opacity:0; transition:.25s}
+    .cell:hover::after{opacity:1}
+    .cell:active:not(.taken){transform:scale(.93)}
+    .cell.taken{cursor:default}
+    .cell.x{color:var(--x); text-shadow:0 0 22px rgba(34,211,238,.55); background:linear-gradient(180deg,rgba(34,211,238,.14),rgba(34,211,238,.04)); border-color:rgba(34,211,238,.35)}
+    .cell.o{color:var(--o); text-shadow:0 0 22px rgba(251,146,60,.55); background:linear-gradient(180deg,rgba(251,146,60,.14),rgba(251,146,60,.04)); border-color:rgba(251,146,60,.35)}
+    .cell.win{animation:winPulse .75s infinite alternate ease-in-out; z-index:2; border-color:var(--win)!important; box-shadow:0 0 0 2px rgba(253,224,71,.25), 0 0 36px rgba(253,224,71,.45), inset 0 0 20px rgba(253,224,71,.15)}
+    @keyframes winPulse{0%{transform:scale(1)}100%{transform:scale(1.07)}}
+
+    .game-meta{display:flex; justify-content:space-between; align-items:center; width:100%; max-width:340px; margin:2px auto 0; padding:0 4px; color:var(--muted); font-size:13px; font-weight:600}
+    .game-meta strong{color:var(--text); font-weight:800; font-size:14px}
+
+    .modal{position:fixed; inset:0; background:rgba(2,6,23,.82); backdrop-filter:blur(14px); display:grid; place-items:center; z-index:50; padding:20px}
+    .modal.hidden{display:none}
+    .modal-content{width:100%; max-width:360px; background:linear-gradient(180deg,rgba(30,41,59,.96),rgba(15,23,42,.96)); border:1px solid var(--card-border); border-radius:24px; padding:22px; box-shadow:0 30px 80px rgba(0,0,0,.65); display:flex; flex-direction:column; gap:13px}
+    .modal-content h2{font-size:18px; margin-bottom:2px}
+    .modal-content label{font-size:12px; color:var(--muted); font-weight:600; margin-bottom:-6px}
+    .modal-input{width:100%; padding:12px 14px; border-radius:12px; background:rgba(0,0,0,.45); border:1px solid var(--card-border); color:var(--text); outline:none; font-size:14px}
+    .modal-input:focus{border-color:var(--primary); box-shadow:0 0 0 3px rgba(139,92,246,.22)}
+
+    .loading{display:inline-block;width:20px;height:20px;border:3px solid rgba(255,255,255,.3);border-radius:50%;border-top-color:#fff;animation:spin 1s ease-in-out infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    .copy-feedback{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(16,185,129,.95);color:#fff;padding:16px 24px;border-radius:12px;font-weight:600;z-index:100;animation:fadeInOut 2s ease;pointer-events:none}
+    @keyframes fadeInOut{0%{opacity:0;transform:translate(-50%,-50%) scale(.8)}15%{opacity:1;transform:translate(-50%,-50%) scale(1)}85%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.8)}}
+
+    @media (max-width:380px){
+      .container{padding:18px; border-radius:24px}
+      .board{gap:8px; padding:10px; border-radius:20px}
+      .cell{border-radius:14px}
+    }
+  </style>
+</head>
+<body>
+<div class="bg-blobs"><div class="blob blob1"></div><div class="blob blob2"></div></div>
+
+<main class="app">
+  <header class="header">
+    <div class="brand">
+      <div class="logo">✕○</div>
+      <div>
+        <h1>Jogo da Velha</h1>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <button id="configBtn" class="icon-btn" title="Configurar servidor">⚙️</button>
+
+    <div id="lobbyScreen" class="screen">
+      <h2>Escolha como quer jogar</h2>
+      <p class="subtitle">Crie uma sala, entre com código ou desafie a IA</p>
+      
+      <button class="btn btn-primary" id="btnCreate">✨ Criar Sala Online</button>
+      
+      <div class="input-group">
+        <input id="roomCodeInput" class="input" placeholder="CÓDIGO DA SALA" maxlength="6" autocomplete="off" autocapitalize="characters">
+        <button class="btn btn-primary" id="btnJoin">🔗 Entrar na Sala</button>
+      </div>
+      
+      <button class="btn btn-success" id="btnAI">🤖 Jogar Contra IA</button>
+      
+      <div class="score-table">
+        <h3>Histórico (V-D-E)</h3>
+        <div id="scoreTableContent"></div>
+      </div>
+    </div>
+
+    <div id="waitingScreen" class="screen hidden">
+      <h2>Sala criada!</h2>
+      <p class="subtitle">Toque no código para copiar ou use o botão</p>
+      <div class="room-code" id="roomCodeDisplay" title="Toque para copiar">----</div>
+      <button class="btn btn-outline" id="btnCopyCode">📋 Copiar Código</button>
+      <div class="pulse-dots"><span></span><span></span><span></span></div>
+      <div class="status-msg" id="waitingStatus">Aguardando oponente...</div>
+      <button class="btn btn-outline" id="btnCancelRoom">❌ Cancelar</button>
+    </div>
+
+    <div id="diceScreen" class="screen hidden">
+      <h2>Decidindo quem começa</h2>
+      <p class="subtitle">Maior número no dado vence</p>
+      <div class="dice-container">
+        <div class="dice-card">
+          <div class="dice-label">Você</div>
+          <div id="myDiceDisplay" class="dice-emoji">🎲</div>
+          <span id="myDiceValue" class="dice-value"></span>
+        </div>
+        <div class="dice-card">
+          <div class="dice-label" id="opponentLabel">Oponente</div>
+          <div id="oppDiceDisplay" class="dice-emoji">🎲</div>
+          <span id="oppDiceValue" class="dice-value"></span>
+        </div>
+      </div>
+      <div class="status-pill" id="diceStatus">Toque para rolar</div>
+      <button class="btn btn-warning" id="btnRollDice">🎲 Rolar Dado</button>
+      <div id="symbolChoice" class="hidden" style="display:flex;gap:10px;width:100%">
+        <button class="btn btn-primary" id="chooseX" style="flex:1">✕ Jogar com X</button>
+        <button class="btn btn-warning" id="chooseO" style="flex:1">○ Jogar com O</button>
+      </div>
+    </div>
+
+    <div id="gameScreen" class="screen hidden">
+      <div class="status-pill" id="gameStatus"></div>
+      <div class="board" id="board"></div>
+      <div class="game-meta">
+        <span>Você: <strong id="mySymbolDisplay">-</strong></span>
+        <span>Placar: <strong id="scoreDisplay">0-0</strong></span>
+      </div>
+      <button class="btn btn-primary hidden" id="btnPlayAgain">🔄 Próxima Rodada</button>
+      <button class="btn btn-outline" id="btnBackToLobby">↩️ Menu Principal</button>
+    </div>
+  </div>
+</main>
+
+<div id="configModal" class="modal hidden">
+  <div class="modal-content">
+    <h2>Servidor PeerJS</h2>
+    <label>Host</label>
+    <input id="peerHost" class="modal-input" placeholder="0.peerjs.com" value="0.peerjs.com">
+    <label>Path</label>
+    <input id="peerPath" class="modal-input" placeholder="/" value="/">
+    <div style="display:flex;gap:10px;margin-top:4px">
+      <button class="btn btn-outline" id="closeConfig" style="flex:1">Cancelar</button>
+      <button class="btn btn-primary" id="saveConfig" style="flex:1">Salvar</button>
+    </div>
+    <p style="font-size:12px;color:var(--muted);text-align:center">Deixe padrão para usar servidor público grátis</p>
+  </div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
+<script>
+(function(){
+  'use strict';
+  
+  const CONFIG = {
+    peerConfig: { 
+      host: '0.peerjs.com', 
+      path: '/', 
+      secure: true, 
+      port: 443,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      }
+    },
+    connectionTimeout: 15000,
+    maxRetries: 3
+  };
+
+  try {
+    const savedHost = localStorage.getItem('peerHost');
+    const savedPath = localStorage.getItem('peerPath');
+    if (savedHost) CONFIG.peerConfig.host = savedHost;
+    if (savedPath) CONFIG.peerConfig.path = savedPath;
+  } catch(e) {}
+
+  let state = {
+    peer: null,
+    conn: null,
+    roomId: null,
+    isHost: false,
+    myPlayerNumber: 1,
+    mySymbol: null,
+    currentTurn: null,
+    board: null,
+    gameActive: false,
+    gameOver: false,
+    winningLine: null,
+    scores: { player: 0, opponent: 0 },
+    gameMode: 'lobby',
+    diceState: { myRoll: null, oppRoll: null, rolling: false },
+    lastWinnerPlayer: null,
+    lastStarterPlayer: null,
+    scoreHistory: { ai: { w: 0, l: 0, d: 0 }, pvp: { w: 0, l: 0, d: 0 } },
+    connectionAttempts: 0,
+    isConnecting: false
+  };
+
+  try {
+    const saved = localStorage.getItem('velhaHistory');
+    if (saved) state.scoreHistory = JSON.parse(saved);
+  } catch(e) {}
+
+  const els = {
+    screens: {
+      lobby: document.getElementById('lobbyScreen'),
+      waiting: document.getElementById('waitingScreen'),
+      dice: document.getElementById('diceScreen'),
+      game: document.getElementById('gameScreen')
+    },
+    board: document.getElementById('board'),
+    btnRollDice: document.getElementById('btnRollDice'),
+    symbolChoiceDiv: document.getElementById('symbolChoice'),
+    diceStatus: document.getElementById('diceStatus'),
+    myDiceDisplay: document.getElementById('myDiceDisplay'),
+    oppDiceDisplay: document.getElementById('oppDiceDisplay'),
+    myDiceValue: document.getElementById('myDiceValue'),
+    oppDiceValue: document.getElementById('oppDiceValue'),
+    opponentLabel: document.getElementById('opponentLabel'),
+    gameStatus: document.getElementById('gameStatus'),
+    roomCodeDisplay: document.getElementById('roomCodeDisplay'),
+    waitingStatus: document.getElementById('waitingStatus'),
+    mySymbolDisplay: document.getElementById('mySymbolDisplay'),
+    scoreDisplay: document.getElementById('scoreDisplay'),
+    scoreTableContent: document.getElementById('scoreTableContent'),
+    roomCodeInput: document.getElementById('roomCodeInput'),
+    btnCreate: document.getElementById('btnCreate'),
+    btnJoin: document.getElementById('btnJoin'),
+    btnAI: document.getElementById('btnAI'),
+    btnCopyCode: document.getElementById('btnCopyCode'),
+    btnCancelRoom: document.getElementById('btnCancelRoom'),
+    btnPlayAgain: document.getElementById('btnPlayAgain'),
+    btnBackToLobby: document.getElementById('btnBackToLobby'),
+    chooseX: document.getElementById('chooseX'),
+    chooseO: document.getElementById('chooseO'),
+    configModal: document.getElementById('configModal'),
+    peerHost: document.getElementById('peerHost'),
+    peerPath: document.getElementById('peerPath')
+  };
+
+  function showScreen(id) {
+    Object.values(els.screens).forEach(s => s.classList.add('hidden'));
+    els.screens[id].classList.remove('hidden');
+  }
+
+  function renderScoreTable() {
+    const h = state.scoreHistory;
+    els.scoreTableContent.innerHTML = 
+      '<div class="score-row"><span>🤖 Contra IA</span><span>' + h.ai.w + '-' + h.ai.l + '-' + h.ai.d + '</span></div>' +
+      '<div class="score-row"><span>🌐 Online</span><span>' + h.pvp.w + '-' + h.pvp.l + '-' + h.pvp.d + '</span></div>';
+  }
+
+  function saveHistory() {
+    try {
+      localStorage.setItem('velhaHistory', JSON.stringify(state.scoreHistory));
+    } catch(e) {}
+    renderScoreTable();
+  }
+
+  function setLoading(btn, loading) {
+    if (loading) {
+      btn.disabled = true;
+      btn.dataset.original = btn.innerHTML;
+      btn.innerHTML = '<span class="loading"></span>';
+    } else {
+      btn.disabled = false;
+      btn.innerHTML = btn.dataset.original || btn.innerHTML;
+    }
+  }
+
+  function showError(input, msg) {
+    input.classList.add('error');
+    alert(msg);
+    setTimeout(() => input.classList.remove('error'), 400);
+  }
+
+  // ✅ FUNÇÃO DE CÓPIA CORRIGIDA E OTIMIZADA
+  function copyToClipboard(text, callback) {
+    // Método 1: Clipboard API (moderno)
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(() => {
+        console.log('Copiado via Clipboard API');
+        if (callback) callback(true);
+        return true;
+      }).catch(err => {
+        console.warn('Clipboard API falhou:', err);
+        // Continua para o próximo método
+        return copyFallback(text, callback);
+      });
+      return;
+    }
+    
+    copyFallback(text, callback);
+  }
+
+  function copyFallback(text, callback) {
+    // Método 2: execCommand (fallback universal)
+    try {
+      const textArea = document.createElement('textarea');
+      textArea.value = text;
+      textArea.style.position = 'fixed';
+      textArea.style.top = '0';
+      textArea.style.left = '0';
+      textArea.style.width = '2em';
+      textArea.style.height = '2em';
+      textArea.style.padding = '0';
+      textArea.style.border = 'none';
+      textArea.style.outline = 'none';
+      textArea.style.boxShadow = 'none';
+      textArea.style.background = 'transparent';
+      textArea.style.opacity = '0';
+      
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      
+      const successful = document.execCommand('copy');
+      document.body.removeChild(textArea);
+      
+      if (successful) {
+        console.log('Copiado via execCommand');
+        if (callback) callback(true);
+        return true;
+      } else {
+        throw new Error('execCommand falhou');
+      }
+    } catch (err) {
+      console.warn('execCommand falhou:', err);
+      // Método 3: Prompt como último recurso
+      const result = prompt('📋 Selecione e copie o código abaixo:', text);
+      if (callback) callback(result !== null);
+      return result !== null;
+    }
+  }
+
+  function showCopyFeedback(message) {
+    const feedback = document.createElement('div');
+    feedback.className = 'copy-feedback';
+    feedback.textContent = message;
+    document.body.appendChild(feedback);
+    setTimeout(() => {
+      if (feedback.parentNode) {
+        feedback.parentNode.removeChild(feedback);
+      }
+    }, 2000);
+  }
+
+  function createPeer(id) {
+    try {
+      return new Peer(id, CONFIG.peerConfig);
+    } catch(e) {
+      console.error('Erro ao criar peer:', e);
+      return null;
+    }
+  }
+
+  function setupHost() {
+    if (state.isConnecting) return;
+    state.isConnecting = true;
+    
+    state.roomId = Math.random().toString(36).substring(2, 6).toUpperCase();
+    state.isHost = true;
+    state.myPlayerNumber = 1;
+    state.connectionAttempts = 0;
+    
+    setLoading(els.btnCreate, true);
+    
+    state.peer = createPeer(state.roomId);
+    
+    if (!state.peer) {
+      alert('Erro ao criar conexão. Verifique sua internet.');
+      resetToLobby();
+      return;
+    }
+    
+    state.peer.on('open', (id) => {
+      console.log('Sala criada:', id);
+      state.isConnecting = false;
+      showScreen('waiting');
+      els.roomCodeDisplay.textContent = state.roomId;
+      els.waitingStatus.textContent = 'Aguardando oponente...';
+    });
+    
+    state.peer.on('connection', (c) => {
+      if (!state.conn) {
+        state.conn = c;
+        setupConnection();
+      }
+    });
+    
+    state.peer.on('error', (err) => {
+      console.error('Peer error:', err);
+      state.isConnecting = false;
+      
+      if (err.type === 'unavailable-id') {
+        if (state.connectionAttempts < CONFIG.maxRetries) {
+          state.connectionAttempts++;
+          setTimeout(() => {
+            state.peer.destroy();
+            setupHost();
+          }, 1000);
+          return;
+        }
+        alert('Não foi possível criar a sala. Tente novamente.');
+      } else {
+        alert('Erro de conexão: ' + err.type);
+      }
+      resetToLobby();
+    });
+    
+    setTimeout(() => {
+      if (state.isConnecting) {
+        state.isConnecting = false;
+        alert('Tempo esgotado ao criar sala. Verifique sua conexão.');
+        resetToLobby();
+      }
+    }, CONFIG.connectionTimeout);
+  }
+
+  function setupGuest(code) {
+    if (state.isConnecting || !code || code.length !== 4) return;
+    state.isConnecting = true;
+    
+    state.isHost = false;
+    state.myPlayerNumber = 2;
+    state.connectionAttempts = 0;
+    
+    setLoading(els.btnJoin, true);
+    
+    state.peer = createPeer();
+    
+    if (!state.peer) {
+      alert('Erro ao criar conexão.');
+      resetToLobby();
+      return;
+    }
+    
+    const tryConnect = () => {
+      try {
+        state.conn = state.peer.connect(code, { 
+          reliable: true,
+          metadata: { player: 2 }
+        });
+        setupConnection();
+      } catch(e) {
+        console.error('Erro ao conectar:', e);
+        state.isConnecting = false;
+        showError(els.roomCodeInput, 'Sala não encontrada. Verifique o código.');
+      }
+    };
+    
+    state.peer.on('open', () => {
+      console.log('Conectando à sala:', code);
+      tryConnect();
+      
+      setTimeout(() => {
+        if (state.isConnecting && !state.conn) {
+          if (state.connectionAttempts < CONFIG.maxRetries) {
+            state.connectionAttempts++;
+            tryConnect();
+          } else {
+            state.isConnecting = false;
+            showError(els.roomCodeInput, 'Não foi possível conectar. Verifique se a sala ainda existe.');
+          }
+        }
+      }, 5000);
+    });
+    
+    state.peer.on('error', (err) => {
+      console.error('Peer error:', err);
+      state.isConnecting = false;
+      
+      if (err.type === 'peer-unavailable') {
+        showError(els.roomCodeInput, 'Sala não encontrada. Verifique o código.');
+      } else {
+        alert('Erro: ' + err.type);
+      }
+      resetToLobby();
+    });
+    
+    setTimeout(() => {
+      if (state.isConnecting && !state.conn) {
+        state.isConnecting = false;
+        showError(els.roomCodeInput, 'Tempo esgotado. A sala pode ter expirado.');
+      }
+    }, CONFIG.connectionTimeout);
+  }
+
+  function setupConnection() {
+    if (!state.conn) return;
+    
+    state.isConnecting = false;
+    
+    state.conn.on('open', () => {
+      console.log('Conexão estabelecida');
+      if (state.isHost) {
+        setTimeout(() => startDicePhase('pvp'), 400);
+      }
+    });
+    
+    state.conn.on('data', handleData);
+    
+    state.conn.on('close', () => {
+      console.log('Conexão fechada');
+      if (state.gameMode === 'pvp' && !state.gameOver) {
+        setTimeout(() => {
+          if (confirm('Oponente desconectou. Voltar ao menu?')) {
+            resetToLobby();
+          }
+        }, 500);
+      }
+    });
+    
+    state.conn.on('error', (err) => {
+      console.error('Connection error:', err);
+    });
+  }
+
+  function handleData(data) {
+    switch(data.type) {
+      case 'diceRoll':
+        state.diceState.oppRoll = data.value;
+        animateDice(els.oppDiceDisplay, () => {
+          els.oppDiceDisplay.textContent = getDiceEmoji(data.value);
+          els.oppDiceValue.textContent = data.value;
+          els.diceStatus.textContent = 'Oponente rolou ' + data.value;
+          
+          if (state.diceState.myRoll === null && !state.isHost) {
+            setTimeout(rollMyDice, 700);
+          }
+          if (state.diceState.myRoll !== null) {
+            setTimeout(checkDiceWinner, 500);
+          }
+        });
+        break;
+        
+      case 'symbolChoice':
+        state.mySymbol = (data.winnerPlayer === state.myPlayerNumber) ? data.sym : (data.sym === 'X' ? 'O' : 'X');
+        state.currentTurn = data.sym;
+        startGame(true);
+        break;
+        
+      case 'move':
+        if (!state.board) return;
+        state.board[data.idx] = data.player;
+        renderBoard();
+        state.currentTurn = (state.currentTurn === 'X' ? 'O' : 'X');
+        const res = checkWinner(state.board);
+        if (res) endGame(res);
+        else updateGameStatus();
+        break;
+        
+      case 'restart':
+        state.lastStarterPlayer = data.starter;
+        startNextRound(data.winner);
+        break;
+    }
+  }
+
+  function startDicePhase(mode) {
+    state.gameMode = mode;
+    state.diceState = { myRoll: null, oppRoll: null, rolling: false };
+    
+    els.myDiceDisplay.textContent = '🎲';
+    els.oppDiceDisplay.textContent = '🎲';
+    els.myDiceValue.textContent = '';
+    els.oppDiceValue.textContent = '';
+    
+    els.opponentLabel.textContent = mode === 'ai' ? 'IA' : 'Oponente';
+    showScreen('dice');
+    els.symbolChoiceDiv.classList.add('hidden');
+    
+    if (mode === 'pvp') {
+      if (state.isHost) {
+        els.diceStatus.textContent = 'Sua vez de rolar';
+        els.btnRollDice.classList.remove('hidden');
+      } else {
+        els.diceStatus.textContent = 'Aguardando host...';
+        els.btnRollDice.classList.add('hidden');
+      }
+    } else {
+      els.diceStatus.textContent = 'Toque para rolar';
+      els.btnRollDice.classList.remove('hidden');
+    }
+  }
+
+  function rollMyDice() {
+    if (state.diceState.rolling || state.diceState.myRoll !== null) return;
+    
+    state.diceState.rolling = true;
+    const val = Math.floor(Math.random() * 6) + 1;
+    state.diceState.myRoll = val;
+    els.btnRollDice.classList.add('hidden');
+    els.diceStatus.textContent = 'Rolando...';
+    
+    animateDice(els.myDiceDisplay, () => {
+      els.myDiceDisplay.textContent = getDiceEmoji(val);
+      els.myDiceValue.textContent = val;
+      state.diceState.rolling = false;
+      
+      if (state.gameMode === 'pvp') {
+        if (state.conn && state.conn.open) {
+          state.conn.send({ type: 'diceRoll', value: val });
+        }
+        els.diceStatus.textContent = 'Você: ' + val;
+        if (state.diceState.oppRoll !== null) {
+          setTimeout(checkDiceWinner, 400);
+        }
+      } else {
+        els.diceStatus.textContent = 'Você: ' + val;
+        setTimeout(() => {
+          const iaVal = Math.floor(Math.random() * 6) + 1;
+          state.diceState.oppRoll = iaVal;
+          animateDice(els.oppDiceDisplay, () => {
+            els.oppDiceDisplay.textContent = getDiceEmoji(iaVal);
+            els.oppDiceValue.textContent = iaVal;
+            setTimeout(checkDiceWinner, 400);
+          });
+        }, 900);
+      }
+    });
+  }
+
+  function animateDice(el, cb) {
+    el.classList.add('rolling');
+    setTimeout(() => {
+      el.classList.remove('rolling');
+      if (cb) cb();
+    }, 680);
+  }
+
+  function getDiceEmoji(n) {
+    return ['', '⚀', '⚁', '⚂', '⚃', '', '⚅'][n] || '🎲';
+  }
+
+  function checkDiceWinner() {
+    const my = state.diceState.myRoll;
+    const opp = state.diceState.oppRoll;
+    
+    if (my == null || opp == null) return;
+    
+    if (my === opp) {
+      els.diceStatus.textContent = 'Empate! Rolando de novo...';
+      setTimeout(() => {
+        state.diceState.myRoll = null;
+        state.diceState.oppRoll = null;
+        els.myDiceDisplay.textContent = '🎲';
+        els.oppDiceDisplay.textContent = '🎲';
+        els.myDiceValue.textContent = '';
+        els.oppDiceValue.textContent = '';
+        els.btnRollDice.classList.remove('hidden');
+        els.diceStatus.textContent = 'Role novamente';
+      }, 1300);
+      return;
+    }
+    
+    const iWin = my > opp;
+    els.diceStatus.textContent = iWin ? 'Você venceu! Escolha seu símbolo' : 'Você perdeu. Oponente escolhe...';
+    
+    if (iWin) {
+      els.symbolChoiceDiv.classList.remove('hidden');
+    } else if (state.gameMode === 'ai') {
+      setTimeout(() => {
+        const sym = Math.random() < 0.5 ? 'X' : 'O';
+        handleSymbolChoice(sym, 2);
+      }, 1200);
+    }
+  }
+
+  function handleSymbolChoice(symbol, who) {
+    if (state.gameMode === 'pvp' && state.conn && state.conn.open) {
+      state.conn.send({ type: 'symbolChoice', sym: symbol, winnerPlayer: who });
+    }
+    
+    state.mySymbol = (who === state.myPlayerNumber) ? symbol : (symbol === 'X' ? 'O' : 'X');
+    state.currentTurn = symbol;
+    els.symbolChoiceDiv.classList.add('hidden');
+    startGame(true);
+  }
+
+  function startGame(isFirst) {
+    state.board = Array(9).fill(null);
+    state.gameActive = true;
+    state.gameOver = false;
+    state.winningLine = null;
+    
+    renderBoard();
+    els.mySymbolDisplay.textContent = state.mySymbol;
+    els.scoreDisplay.textContent = state.scores.player + '-' + state.scores.opponent;
+    
+    showScreen('game');
+    els.btnPlayAgain.classList.add('hidden');
+    updateGameStatus();
+    
+    const oppNum = state.gameMode === 'ai' ? 2 : (state.myPlayerNumber === 1 ? 2 : 1);
+    state.lastStarterPlayer = (state.mySymbol === 'X' ? state.myPlayerNumber : oppNum);
+    
+    if (state.gameMode === 'ai' && state.currentTurn !== state.mySymbol) {
+      setTimeout(aiPlay, 700);
+    }
+  }
+
+  function startNextRound(winnerPlayer) {
+    state.board = Array(9).fill(null);
+    state.gameActive = true;
+    state.gameOver = false;
+    state.winningLine = null;
+    
+    const oppNum = state.gameMode === 'ai' ? 2 : (state.myPlayerNumber === 1 ? 2 : 1);
+    let starter = winnerPlayer && winnerPlayer !== 0 
+      ? winnerPlayer 
+      : (state.lastStarterPlayer === state.myPlayerNumber ? oppNum : state.myPlayerNumber);
+    
+    state.mySymbol = (starter === state.myPlayerNumber) ? 'X' : 'O';
+    state.currentTurn = 'X';
+    state.lastStarterPlayer = starter;
+    
+    renderBoard();
+    els.mySymbolDisplay.textContent = state.mySymbol;
+    els.scoreDisplay.textContent = state.scores.player + '-' + state.scores.opponent;
+    
+    showScreen('game');
+    els.btnPlayAgain.classList.add('hidden');
+    updateGameStatus();
+    
+    if (state.gameMode === 'ai' && state.currentTurn !== state.mySymbol) {
+      setTimeout(aiPlay, 700);
+    }
+  }
+
+  function aiPlay() {
+    if (!state.gameActive || state.gameOver || state.currentTurn === state.mySymbol) return;
+    
+    els.gameStatus.textContent = 'IA pensando...';
+    
+    setTimeout(() => {
+      const idx = getBestMove();
+      const aiSymbol = state.mySymbol === 'X' ? 'O' : 'X';
+      
+      if (idx >= 0 && state.board[idx] == null) {
+        state.board[idx] = aiSymbol;
+        renderBoard();
+        const res = checkWinner(state.board);
+        
+        if (res) {
+          endGame(res);
+        } else {
+          state.currentTurn = state.mySymbol;
+          updateGameStatus();
+        }
+      }
+    }, 100);
+  }
+
+  function getBestMove() {
+    const aiSymbol = state.mySymbol === 'X' ? 'O' : 'X';
+    const humanSymbol = state.mySymbol;
+    const avail = [];
+    
+    for (let i = 0; i < 9; i++) {
+      if (state.board[i] == null) avail.push(i);
+    }
+    
+    if (avail.length === 9) return 4;
+    
+    let bestScore = -Infinity;
+    let bestMove = avail[0];
+    
+    for (const i of avail) {
+      state.board[i] = aiSymbol;
+      const score = minimax(state.board, 0, false, -Infinity, Infinity, aiSymbol, humanSymbol);
+      state.board[i] = null;
+      
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = i;
+      }
+    }
+    
+    return bestMove;
+  }
+
+  function minimax(board, depth, isMax, alpha, beta, aiSymbol, humanSymbol) {
+    const result = checkWinner(board);
+    if (result) {
+      if (result.winner === aiSymbol) return 10 - depth;
+      if (result.winner === humanSymbol) return depth - 10;
+      return 0;
+    }
+    
+    if (isMax) {
+      let best = -Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (board[i] == null) {
+          board[i] = aiSymbol;
+          best = Math.max(best, minimax(board, depth + 1, false, alpha, beta, aiSymbol, humanSymbol));
+          board[i] = null;
+          alpha = Math.max(alpha, best);
+          if (beta <= alpha) break;
+        }
+      }
+      return best;
+    } else {
+      let best = Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (board[i] == null) {
+          board[i] = humanSymbol;
+          best = Math.min(best, minimax(board, depth + 1, true, alpha, beta, aiSymbol, humanSymbol));
+          board[i] = null;
+          beta = Math.min(beta, best);
+          if (beta <= alpha) break;
+        }
+      }
+      return best;
+    }
+  }
+
+  function renderBoard() {
+    const fragment = document.createDocumentFragment();
+    els.board.innerHTML = '';
+    
+    for (let i = 0; i < 9; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      
+      if (state.board[i]) {
+        cell.textContent = state.board[i] === 'X' ? '✕' : '○';
+        cell.classList.add('taken', state.board[i].toLowerCase());
+      }
+      
+      cell.onclick = () => onCellClick(i);
+      fragment.appendChild(cell);
+    }
+    
+    els.board.appendChild(fragment);
+    
+    if (state.winningLine) {
+      state.winningLine.forEach(idx => {
+        if (els.board.children[idx]) {
+          els.board.children[idx].classList.add('win');
+        }
+      });
+    }
+  }
+
+  function onCellClick(i) {
+    if (!state.gameActive || state.gameOver || !state.board || state.board[i] || state.currentTurn !== state.mySymbol) return;
+    
+    if (navigator.vibrate) {
+      try { navigator.vibrate(10); } catch(e) {}
+    }
+    
+    state.board[i] = state.mySymbol;
+    renderBoard();
+    
+    const res = checkWinner(state.board);
+    
+    if (res) {
+      if (state.gameMode === 'pvp' && state.conn && state.conn.open) {
+        state.conn.send({ type: 'move', idx: i, player: state.mySymbol });
+      }
+      endGame(res);
+    } else {
+      state.currentTurn = state.currentTurn === 'X' ? 'O' : 'X';
+      
+      if (state.gameMode === 'pvp' && state.conn && state.conn.open) {
+        state.conn.send({ type: 'move', idx: i, player: state.mySymbol });
+      }
+      
+      updateGameStatus();
+      
+      if (state.gameMode === 'ai') {
+        setTimeout(aiPlay, 350);
+      }
+    }
+  }
+
+  function checkWinner(b) {
+    const lines = [
+      [0,1,2], [3,4,5], [6,7,8],
+      [0,3,6], [1,4,7], [2,5,8],
+      [0,4,8], [2,4,6]
+    ];
+    
+    for (const [a, b1, c] of lines) {
+      if (b[a] && b[a] === b[b1] && b[a] === b[c]) {
+        return { winner: b[a], line: [a, b1, c] };
+      }
+    }
+    
+    for (let i = 0; i < 9; i++) {
+      if (b[i] == null) return null;
+    }
+    
+    return { winner: 'draw', line: null };
+  }
+
+  function endGame(res) {
+    state.gameActive = false;
+    state.gameOver = true;
+    
+    if (res.winner !== 'draw') {
+      state.winningLine = res.line;
+      highlightWinningCells(state.winningLine);
+      
+      if (res.winner === state.mySymbol) {
+        state.scores.player++;
+        updateHistory(true);
+        els.gameStatus.textContent = 'Você venceu! 🎉';
+        state.lastWinnerPlayer = state.myPlayerNumber;
+      } else {
+        state.scores.opponent++;
+        updateHistory(false);
+        els.gameStatus.textContent = state.gameMode === 'ai' ? 'IA venceu 🤖' : 'Você perdeu';
+        state.lastWinnerPlayer = state.gameMode === 'ai' ? 2 : (state.myPlayerNumber === 1 ? 2 : 1);
+      }
+    } else {
+      updateHistory(null);
+      els.gameStatus.textContent = 'Empate! 🤝';
+      state.lastWinnerPlayer = 0;
+    }
+    
+    els.scoreDisplay.textContent = state.scores.player + '-' + state.scores.opponent;
+    els.btnPlayAgain.classList.remove('hidden');
+    saveHistory();
+  }
+
+  function updateHistory(won) {
+    const mode = state.gameMode === 'ai' ? 'ai' : 'pvp';
+    if (won === true) state.scoreHistory[mode].w++;
+    else if (won === false) state.scoreHistory[mode].l++;
+    else state.scoreHistory[mode].d++;
+  }
+
+  function highlightWinningCells(line) {
+    if (!line) return;
+    line.forEach(i => {
+      if (els.board.children[i]) {
+        els.board.children[i].classList.add('win');
+      }
+    });
+  }
+
+  function updateGameStatus() {
+    if (state.gameOver) return;
+    els.gameStatus.textContent = state.currentTurn === state.mySymbol 
+      ? 'Sua vez • Jogue!' 
+      : (state.gameMode === 'ai' ? 'Vez da IA...' : 'Vez do oponente...');
+  }
+
+  function resetToLobby() {
+    try { 
+      if (state.conn) {
+        state.conn.close();
+        state.conn = null;
+      }
+    } catch(e) {}
+    
+    try { 
+      if (state.peer) {
+        state.peer.destroy();
+        state.peer = null;
+      }
+    } catch(e) {}
+    
+    state.isConnecting = false;
+    state.scores = { player: 0, opponent: 0 };
+    state.lastWinnerPlayer = null;
+    state.board = null;
+    state.gameMode = 'lobby';
+    
+    showScreen('lobby');
+  }
+
+  // === EVENT LISTENERS ===
+  els.btnCreate.onclick = setupHost;
+  
+  els.btnJoin.onclick = () => {
+    const code = els.roomCodeInput.value.trim().toUpperCase();
+    if (code.length === 4) {
+      setupGuest(code);
+    } else {
+      showError(els.roomCodeInput, 'Digite um código de 4 caracteres');
+    }
+  };
+  
+  els.btnAI.onclick = () => {
+    state.gameMode = 'ai';
+    state.myPlayerNumber = 1;
+    state.scores = { player: 0, opponent: 0 };
+    state.lastWinnerPlayer = null;
+    startDicePhase('ai');
+  };
+
+  // ✅ CORREÇÃO DO BOTÃO DE CÓPIA
+  els.btnCopyCode.onclick = () => {
+    if (!state.roomId) {
+      alert('Código não disponível');
+      return;
+    }
+    
+    const btn = els.btnCopyCode;
+    const originalText = btn.innerHTML;
+    
+    copyToClipboard(state.roomId, (success) => {
+      if (success) {
+        btn.innerHTML = '✅ Copiado!';
+        showCopyFeedback('Código copiado!');
+        setTimeout(() => {
+          btn.innerHTML = originalText;
+        }, 2000);
+      } else {
+        btn.innerHTML = '❌ Erro';
+        setTimeout(() => {
+          btn.innerHTML = originalText;
+        }, 2000);
+      }
+    });
+  };
+
+  // ✅ CLIQUE NO CÓDIGO TAMBÉM COPIA
+  els.roomCodeDisplay.onclick = () => {
+    if (!state.roomId) return;
+    
+    copyToClipboard(state.roomId, (success) => {
+      if (success) {
+        showCopyFeedback('📋 Código copiado!');
+      }
+    });
+  };
+
+  els.btnCancelRoom.onclick = resetToLobby;
+  els.btnRollDice.onclick = rollMyDice;
+  els.chooseX.onclick = () => handleSymbolChoice('X', state.myPlayerNumber);
+  els.chooseO.onclick = () => handleSymbolChoice('O', state.myPlayerNumber);
+  
+  els.btnPlayAgain.onclick = () => {
+    if (state.gameMode === 'pvp' && state.conn && state.conn.open) {
+      state.conn.send({ 
+        type: 'restart', 
+        winner: state.lastWinnerPlayer || 0, 
+        starter: state.lastStarterPlayer 
+      });
+    }
+    startNextRound(state.lastWinnerPlayer || 0);
+  };
+  
+  els.btnBackToLobby.onclick = resetToLobby;
+  
+  document.getElementById('configBtn').onclick = () => {
+    els.configModal.classList.remove('hidden');
+  };
+  
+  document.getElementById('closeConfig').onclick = () => {
+    els.configModal.classList.add('hidden');
+  };
+  
+  document.getElementById('saveConfig').onclick = () => {
+    const h = els.peerHost.value.trim();
+    const p = els.peerPath.value.trim() || '/';
+    
+    try {
+      localStorage.setItem('peerHost', h);
+      localStorage.setItem('peerPath', p);
+    } catch(e) {}
+    
+    CONFIG.peerConfig.host = h;
+    CONFIG.peerConfig.path = p;
+    els.configModal.classList.add('hidden');
+    resetToLobby();
+  };
+
+  els.roomCodeInput.addEventListener('input', e => {
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  });
+
+  showScreen('lobby');
+  renderScoreTable();
+  els.peerHost.value = CONFIG.peerConfig.host;
+  els.peerPath.value = CONFIG.peerConfig.path;
+  
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', function(e) {
+    const now = Date.now();
+    if (now - lastTouchEnd <= 300) e.preventDefault();
+    lastTouchEnd = now;
+  }, false);
+
+})();
+</script>
+</body>
+</html>
